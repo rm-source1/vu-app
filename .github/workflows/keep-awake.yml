@@ -1,0 +1,83 @@
+# Streamlitアプリがスリープしないよう、定期的にブラウザで開く
+# スリープしていたら「起こす」ボタンを押し、アプリが動き出すまで待つ
+name: keep-streamlit-awake
+
+on:
+  schedule:
+    # GitHubの時刻はUTC（日本時間 −9時間）。実行は10〜30分ほど遅れることがある
+    - cron: "30 20 * * *"   # 日本時間 5:30
+    - cron: "30 2 * * *"    # 日本時間 11:30
+    - cron: "30 8 * * *"    # 日本時間 17:30
+  workflow_dispatch:        # Actions画面から手動でも実行できる
+
+env:
+  APP_URL: "https://vu-sim.streamlit.app/"
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Playwright を準備
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: アプリを開いて起こす
+        shell: python
+        run: |
+          import os, time, sys
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["APP_URL"]
+
+          def app_is_up(page):
+              # アプリ本体は iframe の中に表示される。アプリ内の文字が見えたら起きている
+              for frame in page.frames:
+                  try:
+                      if frame.get_by_text("Value up 収支シミュレーション").count() > 0:
+                          return True
+                      if frame.get_by_text("アクセス認証").count() > 0:
+                          return True
+                  except Exception:
+                      pass
+              return False
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto(url, timeout=60000)
+              time.sleep(10)
+
+              # スリープ画面なら起こすボタンを押す
+              btn = page.get_by_role("button", name="get this app back up")
+              if btn.count() > 0:
+                  print("スリープしていたので起こします")
+                  btn.first.click()
+              else:
+                  print("スリープ画面ではありません")
+
+              # 最大3分、アプリが表示されるまで待つ
+              for i in range(36):
+                  if app_is_up(page):
+                      print("アプリは起きています")
+                      browser.close()
+                      sys.exit(0)
+                  time.sleep(5)
+
+              page.screenshot(path="result.png", full_page=True)
+              browser.close()
+              print("アプリの表示を確認できませんでした")
+              sys.exit(1)
+
+      - name: 失敗したときの画面を保存
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: result.png
+          if-no-files-found: ignore
