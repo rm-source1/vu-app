@@ -8,7 +8,7 @@ import unicodedata
 DEFAULT_BANK_RATES = {
     "ジャックス": 2.50,
     "オリックス": 2.50,
-    "住信SBI銀行": 2.40,
+    "ドコモプロパー": 2.40,
     "楽天銀行": 2.77,
     "SBJ銀行": 2.35,
 }
@@ -211,7 +211,7 @@ with st.sidebar:
     st.divider()
 
     # --- 金融機関と金利の連動処理 ---
-    financial_options = ["", "ジャックス", "オリックス", "住信SBI銀行", "楽天銀行", "SBJ銀行"]
+    financial_options = ["", "ジャックス", "オリックス", "ドコモプロパー", "楽天銀行", "SBJ銀行"]
     
     if "selected_bank" not in st.session_state:
         current_financial = k_data.get("金融機関", {}).get("value", "") if (k_data and "金融機関" in k_data) else ""
